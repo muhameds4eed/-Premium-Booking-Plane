@@ -1,0 +1,1265 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AeroNex | Ultimate Experience</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    
+    <!-- LeafletJS for Map -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
+    
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    
+    <!-- Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: rgb(15, 23, 42); 
+            margin: 0;
+            padding: 0;
+            overflow-x: hidden;
+            overflow-y: hidden;
+            color: rgb(248, 250, 252);
+        }
+
+        [id="splash-screen"] {
+            position: fixed;
+            inset: 0;
+            background-color: rgb(15, 23, 42);
+            z-index: 9999;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-direction: column;
+            transition: opacity 1s ease-in-out, visibility 1s;
+        }
+        .splash-content {
+            opacity: 0;
+            transform: translateY(20px);
+            animation: fadeInUp 1.5s ease forwards 0.5s;
+            text-align: center;
+            padding: 0 1.5rem;
+        }
+        @keyframes fadeInUp {
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .gradient-text {
+            background: linear-gradient(to right, rgb(56, 189, 248), rgb(129, 140, 248));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        [id="map-container"] {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 10;
+        }
+        [id="map"] { 
+            width: 100%; 
+            height: 100%; 
+            background-color: rgb(15, 23, 42);
+        }
+
+        [id="search-overlay"] {
+            transition: opacity 0.5s, transform 0.5s;
+        }
+        
+        [id="booking-section"] {
+            position: relative;
+            z-index: 20;
+            color: rgb(248, 250, 252);
+            transition: opacity 0.5s, transform 0.5s;
+        }
+
+        body.tracking-mode [id="search-overlay"],
+        body.tracking-mode [id="booking-drawer"] {
+            opacity: 0;
+            pointer-events: none;
+            transform: translateY(-20px);
+        }
+        
+        [id="tracking-ui"] {
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.5s, transform 0.5s;
+            transform: translateY(20px);
+        }
+        body.tracking-mode [id="tracking-ui"] {
+            opacity: 1;
+            pointer-events: auto;
+            transform: translateY(0);
+        }
+
+        .plane-icon i {
+            font-size: 32px;
+            color: rgb(56, 189, 248);
+            text-shadow: 0 0 15px rgba(56, 189, 248, 0.8);
+            transition: transform 0.1s linear;
+        }
+        .live-plane-icon i {
+             font-size: 20px;
+             color: rgb(148, 163, 184);
+             transition: opacity 0.5s, filter 0.5s;
+        }
+        body.tracking-mode .live-plane-icon i {
+            opacity: 0.2;
+            filter: blur(2px);
+        }
+        body.tracking-mode .live-path {
+            opacity: 0.1 !important;
+            transition: opacity 0.5s;
+        }
+
+        .suggestions-box {
+            position: absolute;
+            top: 100%;
+            left: 0;
+            right: 0;
+            background: rgba(15, 23, 42, 0.95);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgb(51, 65, 85);
+            border-radius: 0.5rem;
+            margin-top: 0.25rem;
+            max-height: 200px;
+            overflow-y: auto;
+            z-index: 50;
+        }
+        .suggestion-item {
+            padding: 0.75rem 1rem;
+            cursor: pointer;
+            border-bottom: 1px solid rgb(30, 41, 59);
+            color: rgb(226, 232, 240);
+            transition: background 0.2s;
+        }
+        .suggestion-item:hover {
+            background: rgb(30, 41, 59);
+        }
+
+        .seat-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+        }
+        .seat-group {
+            display: flex;
+            gap: 8px;
+        }
+        .aisle-space {
+            width: 30px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: rgb(148, 163, 184);
+            font-size: 0.75rem;
+            font-weight: bold;
+        }
+        
+        .seat {
+            width: 44px;
+            height: 48px;
+            border-radius: 8px 8px 4px 4px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            transition: all 0.2s;
+            position: relative;
+        }
+        
+        .premium-class {
+            background-color: rgb(37, 99, 235);
+            color: rgba(255, 255, 255, 0.8);
+            box-shadow: inset 0 -4px 0 rgba(0,0,0,0.2);
+        }
+        .economy-class {
+            background-color: rgb(148, 163, 184);
+            color: rgba(15, 23, 42, 0.5);
+            box-shadow: inset 0 -4px 0 rgba(0,0,0,0.1);
+        }
+        
+        .premium-class.available:hover {
+            transform: translateY(-2px);
+            background-color: rgb(59, 130, 246);
+        }
+        .economy-class.available:hover {
+            transform: translateY(-2px);
+            background-color: rgb(100, 116, 139);
+            color: white;
+        }
+        
+        .seat.selected {
+            background-color: rgb(16, 185, 129) !important;
+            color: white !important;
+            box-shadow: inset 0 -4px 0 rgba(0,0,0,0.2);
+        }
+        
+        .seat.booked {
+            background-color: rgba(148, 163, 184, 0.2) !important;
+            color: rgba(15, 23, 42, 0.25) !important;
+            box-shadow: none !important;
+            border: 1px dashed rgba(148, 163, 184, 0.5);
+            cursor: not-allowed;
+        }
+        
+        .user-owned-seat {
+            background-color: rgb(234, 179, 8) !important; 
+            border: 2px solid rgb(202, 138, 4) !important;
+            box-shadow: inset 0 -4px 0 rgba(0,0,0,0.2), 0 0 15px rgba(234, 179, 8, 0.8) !important;
+            color: white !important;
+            cursor: not-allowed;
+            animation: pulseGlow 2s infinite;
+        }
+        
+        @keyframes pulseGlow {
+            0% { box-shadow: inset 0 -4px 0 rgba(0,0,0,0.2), 0 0 10px rgba(234, 179, 8, 0.5); }
+            50% { box-shadow: inset 0 -4px 0 rgba(0,0,0,0.2), 0 0 20px rgba(234, 179, 8, 0.9); }
+            100% { box-shadow: inset 0 -4px 0 rgba(0,0,0,0.2), 0 0 10px rgba(234, 179, 8, 0.5); }
+        }
+        
+        [id="booking-drawer"] {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            width: 100vw;
+            height: 90vh;
+            background-color: rgb(15, 23, 42); 
+            border-top: 1px solid rgb(51, 65, 85);
+            border-radius: 30px 30px 0 0;
+            z-index: 50;
+            box-shadow: 0 -15px 50px rgba(0,0,0,0.9);
+            transform: translateY(100%);
+            transition: transform 0.5s cubic-bezier(0.32, 0.72, 0, 1);
+            display: flex;
+            flex-direction: column;
+        }
+        
+        [id="booking-drawer"].open {
+            transform: translateY(0);
+        }
+        
+        [id="booking-drawer"].dragging {
+            transition: none;
+        }
+
+        [id="drawer-content"] {
+            flex-grow: 1;
+            overflow-y: auto;
+            padding-bottom: 50px;
+        }
+
+        [id="pull-handle"] {
+            position: absolute;
+            top: -85px; 
+            left: 50%;
+            transform: translateX(-50%);
+            width: 120px;
+            height: 85px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: flex-end;
+            cursor: grab;
+            z-index: 51;
+            padding-bottom: 10px;
+        }
+        
+        [id="pull-handle"]:active {
+            cursor: grabbing;
+        }
+
+        .plane-btn {
+            width: 60px;
+            height: 60px;
+            background: linear-gradient(135deg, rgb(14, 165, 233), rgb(37, 99, 235));
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-size: 28px;
+            box-shadow: 0 0 25px rgba(14, 165, 233, 0.8), inset 0 0 10px rgba(255,255,255,0.4);
+            border: 2px solid rgba(255,255,255,0.6);
+            transition: transform 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        .plane-btn i {
+            transform: rotate(-45deg); 
+            transition: transform 0.4s;
+        }
+
+        [id="booking-drawer"].open .plane-btn i {
+            transform: rotate(135deg);
+        }
+
+        .pull-text {
+            color: rgb(255, 255, 255);
+            font-weight: 800;
+            text-transform: uppercase;
+            font-size: 0.75rem;
+            margin-top: 8px;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.9), 0 0 10px rgba(14, 165, 233, 0.8);
+            letter-spacing: 1px;
+            transition: opacity 0.3s;
+        }
+
+        [id="booking-drawer"].open .pull-text {
+            opacity: 0; 
+        }
+
+        @keyframes floatHandle {
+            0%, 100% { transform: translate(-50%, 0); }
+            50% { transform: translate(-50%, -15px); }
+        }
+        
+        [id="booking-drawer"]:not(.open):not(.dragging) [id="pull-handle"] {
+            animation: floatHandle 2s infinite ease-in-out;
+        }
+
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: rgb(15, 23, 42); }
+        ::-webkit-scrollbar-thumb { background: rgb(51, 65, 85); border-radius: 3px; }
+        ::-webkit-scrollbar-thumb:hover { background: rgb(71, 85, 105); }
+
+        .toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 10000; display: flex; flex-direction: column; gap: 10px; }
+        .toast { background: rgb(30, 41, 59); color: white; padding: 16px 24px; border-radius: 8px; box-shadow: 0 10px 25px rgba(0,0,0,0.5); border-left: 4px solid rgb(56, 189, 248); transform: translateX(120%); transition: transform 0.3s cubic-bezier(0.68, -0.55, 0.265, 1.55); display: flex; align-items: center; gap: 12px; }
+        .toast.show { transform: translateX(0); }
+        .toast.error { border-left-color: rgb(239, 68, 68); }
+
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.8); backdrop-filter: blur(5px); z-index: 9999; display: flex; align-items: center; justify-content: center; opacity: 0; pointer-events: none; transition: opacity 0.3s; }
+        .modal-overlay.active { opacity: 1; pointer-events: auto; }
+        .modal-content { transform: scale(0.9); transition: transform 0.3s; }
+        .modal-overlay.active .modal-content { transform: scale(1); }
+    </style>
+</head>
+<body>
+
+    <!-- Splash Screen -->
+    <div id="splash-screen">
+        <i class="fas fa-plane-departure text-6xl text-sky-400 mb-6 animate-pulse"></i>
+        <div class="splash-content">
+            <h1 class="text-5xl md:text-7xl font-extrabold tracking-wider gradient-text mb-2 drop-shadow-md">
+                AeroNex <span class="text-2xl md:text-3xl font-light text-white block mt-2">Welcomes You</span>
+            </h1>
+            <p class="text-xl md:text-2xl font-semibold gradient-text tracking-wide drop-shadow mt-6">
+                Wherever You Go, Your Plane Is Always Here For YOU.
+            </p>
+        </div>
+    </div>
+
+    <!-- Map Container -->
+    <div id="map-container">
+        <div id="map"></div>
+    </div>
+
+    <!-- Search Overlay UI -->
+    <div id="search-overlay" class="fixed top-0 left-0 w-full p-6 z-20 pointer-events-none">
+        <div class="max-w-5xl mx-auto bg-slate-900/80 backdrop-blur-md p-6 rounded-2xl border border-slate-700 shadow-2xl pointer-events-auto">
+            <h2 class="text-2xl font-bold text-white mb-6 text-center"><i class="fas fa-globe-americas text-sky-400 mr-2"></i>Find Your Global Flight</h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-6 items-end">
+                <div class="relative">
+                    <label class="block text-sm font-medium text-slate-300 mb-2">Departure</label>
+                    <div class="relative">
+                        <i class="fas fa-plane-departure absolute left-4 top-3.5 text-slate-400"></i>
+                        <input type="text" id="from-input" placeholder="e.g., Madrid" class="w-full bg-slate-800 border border-slate-600 text-white rounded-lg pl-12 pr-4 py-3 focus:ring-2 focus:ring-sky-500 focus:outline-none" autocomplete="off">
+                        <div id="from-suggestions" class="suggestions-box hidden"></div>
+                    </div>
+                </div>
+                <div class="relative">
+                    <label class="block text-sm font-medium text-slate-300 mb-2">Destination</label>
+                    <div class="relative">
+                        <i class="fas fa-plane-arrival absolute left-4 top-3.5 text-slate-400"></i>
+                        <input type="text" id="to-input" placeholder="e.g., Tokyo" class="w-full bg-slate-800 border border-slate-600 text-white rounded-lg pl-12 pr-4 py-3 focus:ring-2 focus:ring-sky-500 focus:outline-none" autocomplete="off">
+                        <div id="to-suggestions" class="suggestions-box hidden"></div>
+                    </div>
+                </div>
+                <button id="track-btn" class="w-full bg-sky-500 text-white font-bold py-3 px-4 rounded-lg hover:bg-sky-600 transition" style="box-shadow: 0 0 15px rgba(56,189,248,0.4);">
+                    <i class="fas fa-satellite-dish mr-2"></i>Trace Route
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Tracking Mode UI -->
+    <div id="tracking-ui" class="fixed inset-0 z-30 pointer-events-none flex flex-col justify-between p-8">
+        <div class="max-w-md mx-auto w-full bg-slate-900/90 backdrop-blur-xl border border-slate-700 rounded-2xl p-6 shadow-2xl mt-4">
+            <div class="flex justify-between items-center mb-4 pb-4 border-b border-slate-700">
+                <div class="text-center">
+                    <div id="track-from-code" class="text-3xl font-bold text-white">---</div>
+                    <div id="track-from-name" class="text-xs text-slate-400 mt-1">-------</div>
+                </div>
+                <i class="fas fa-plane text-sky-400 text-xl mx-4"></i>
+                <div class="text-center">
+                    <div id="track-to-code" class="text-3xl font-bold text-white">---</div>
+                    <div id="track-to-name" class="text-xs text-slate-400 mt-1">-------</div>
+                </div>
+            </div>
+            
+            <div class="grid grid-cols-2 gap-4 mb-4">
+                <div class="bg-slate-800 rounded-lg p-3">
+                    <div class="text-xs text-slate-400 mb-1">Airlines</div>
+                    <div id="track-sponsor" class="font-semibold text-sky-300 truncate">---</div>
+                </div>
+                <div class="bg-slate-800 rounded-lg p-3">
+                    <div class="text-xs text-slate-400 mb-1">Aircraft</div>
+                    <div id="track-plane" class="font-semibold text-white truncate">---</div>
+                </div>
+            </div>
+            
+            <div class="bg-sky-900/30 border border-sky-500/30 rounded-lg p-4 text-center">
+                <div class="text-sm text-sky-200 mb-1">Estimated Time of Arrival (ETA)</div>
+                <div id="track-eta" class="text-3xl font-bold text-sky-400 tracking-wider">--h --m</div>
+            </div>
+        </div>
+
+        <div class="text-center pb-8">
+            <button id="exit-tracking-btn" class="bg-rose-500/90 hover:bg-rose-600 text-white font-bold py-4 px-10 rounded-full transition-all pointer-events-auto backdrop-blur-md border border-rose-400" style="box-shadow: 0 0 20px rgba(244,63,94,0.5);">
+                <i class="fas fa-times-circle mr-2"></i>EXIT TRACKING
+            </button>
+        </div>
+    </div>
+
+    <!-- Booking Drawer -->
+    <div id="booking-drawer">
+        <div id="pull-handle">
+            <div class="plane-btn">
+                <i class="fas fa-plane"></i>
+            </div>
+            <span class="pull-text">Pull to Book</span>
+        </div>
+
+        <div id="drawer-content">
+            <div id="booking-section" class="py-12 px-4">
+                <div class="max-w-6xl mx-auto">
+                    
+                    <!-- Top Legend Panel -->
+                    <div class="flex justify-center gap-8 mb-12 bg-slate-800/80 py-4 px-8 rounded-full border border-slate-700 w-max mx-auto shadow-xl backdrop-blur-sm">
+                        <div class="flex items-center gap-2"><div class="w-6 h-6 rounded" style="background-color: rgb(37, 99, 235);"></div> <span class="text-sm font-semibold">Premium ($500)</span></div>
+                        <div class="flex items-center gap-2"><div class="w-6 h-6 rounded" style="background-color: rgb(148, 163, 184);"></div> <span class="text-sm font-semibold">Economy ($150)</span></div>
+                        <div class="h-6 w-px bg-slate-600 mx-2"></div>
+                        <div class="flex items-center gap-2"><div class="w-6 h-6 rounded bg-emerald-500"></div> <span class="text-sm font-semibold">Selected</span></div>
+                        <div class="flex items-center gap-2"><div class="w-6 h-6 rounded bg-slate-600"></div> <span class="text-sm font-semibold">Booked</span></div>
+                    </div>
+
+                    <div class="flex flex-col lg:flex-row gap-12 items-start justify-center">
+                        
+                        <!-- Seat Map with Custom Airplane Body & Wings -->
+                        <div class="airplane-container flex-1 relative flex justify-center py-4">
+                            <!-- Airplane Wings Shape Base -->
+                            <div class="absolute" style="top: 250px; width: 480px; height: 350px; background-color: rgb(226, 232, 240); clip-path: polygon(20% 0%, 80% 0%, 100% 50%, 80% 100%, 20% 100%, 0% 50%); z-index: 0; box-shadow: inset 0 0 20px rgba(0,0,0,0.1);"></div>
+                            
+                            <!-- Plane Fuselage / Body -->
+                            <div class="relative z-10" style="background-color: rgb(241, 245, 249); border: 4px solid rgb(203, 213, 225); border-radius: 120px 120px 80px 80px; padding: 40px 30px; box-shadow: 0 10px 30px rgba(0,0,0,0.2); width: 340px;">
+                                
+                                <!-- Exit Marks -->
+                                <div class="absolute left-[-25px] top-[100px] text-[10px] font-bold tracking-widest" style="color: rgb(239, 68, 68); transform: rotate(-90deg);">EXIT</div>
+                                <div class="absolute right-[-25px] top-[100px] text-[10px] font-bold tracking-widest" style="color: rgb(239, 68, 68); transform: rotate(90deg);">EXIT</div>
+                                
+                                <div class="absolute left-[-25px] bottom-[100px] text-[10px] font-bold tracking-widest" style="color: rgb(239, 68, 68); transform: rotate(-90deg);">EXIT</div>
+                                <div class="absolute right-[-25px] bottom-[100px] text-[10px] font-bold tracking-widest" style="color: rgb(239, 68, 68); transform: rotate(90deg);">EXIT</div>
+                                
+                                <!-- Top Lavatory Block -->
+                                <div class="w-full py-4 mb-8 rounded-lg text-center text-xs font-bold tracking-widest flex items-center justify-center gap-2" style="background-color: rgb(226, 232, 240); color: rgb(100, 116, 139); border: 1px solid rgb(203, 213, 225);">
+                                    <i class="fas fa-restroom"></i> LAVATORY / GALLEY
+                                </div>
+                                
+                                <!-- Container where JS will draw the seats -->
+                                <div id="seat-map-container"></div>
+                                
+                                <!-- Bottom Lavatory Block -->
+                                <div class="w-full py-4 mt-8 rounded-lg text-center text-xs font-bold tracking-widest flex items-center justify-center gap-2" style="background-color: rgb(226, 232, 240); color: rgb(100, 116, 139); border: 1px solid rgb(203, 213, 225);">
+                                    <i class="fas fa-restroom"></i> LAVATORY
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Dark Theme Booking Panel -->
+                        <div class="w-full lg:w-[400px] bg-slate-800 rounded-2xl p-8 shadow-2xl border border-slate-700 sticky top-8 text-white">
+                            <h3 class="text-2xl font-bold flex items-center gap-3 mb-6 pb-4 border-b border-slate-700">
+                                <i class="fas fa-ticket-alt text-sky-400"></i> Booking Summary
+                            </h3>
+                            
+                            <!-- Dynamic Seat List Container -->
+                            <div class="flex flex-col gap-3 mb-6" id="dynamic-seat-list">
+                                <div class="text-center py-8 text-slate-500 border border-dashed border-slate-600 rounded-xl">
+                                    <i class="fas fa-couch text-3xl mb-2"></i>
+                                    <p>Select seats from the map to begin.</p>
+                                </div>
+                            </div>
+
+                            <div class="bg-slate-900 p-5 rounded-xl border border-slate-700 mb-6 flex justify-between items-center">
+                                <span class="font-medium text-slate-300">Total Amount</span>
+                                <span id="summary-price" class="font-bold text-3xl text-sky-400">$0</span>
+                            </div>
+
+                            <button id="proceed-pay-btn" class="w-full bg-emerald-500 text-white font-bold text-lg py-4 rounded-xl hover:bg-emerald-600 transition shadow-[0_4px_15px_rgba(16,185,129,0.3)] disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2" disabled>
+                                <i class="fas fa-lock"></i> Secure Checkout
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modals -->
+    <!-- Payment Modal -->
+    <div id="payment-modal" class="modal-overlay">
+        <div class="modal-content rounded-2xl p-8 w-[95%] max-w-[420px]" style="background-color: rgb(15, 23, 42); border: 1px solid rgb(51, 65, 85); color: white;">
+            <div class="flex justify-between items-center mb-6">
+                <h2 class="text-2xl font-bold">Payment Details</h2>
+                <button class="close-modal w-8 h-8 rounded-full flex items-center justify-center hover:bg-slate-700 transition" style="background-color: rgb(30, 41, 59);">
+                    <i class="fas fa-times text-sm text-slate-400"></i>
+                </button>
+            </div>
+            
+            <div class="rounded-xl p-5 mb-6" style="background-color: rgb(30, 41, 59); border: 1px solid rgb(51, 65, 85);">
+                <div class="flex justify-between items-center mb-3 pb-3 border-b" style="border-color: rgb(51, 65, 85);">
+                    <span class="text-slate-300 text-sm">Seats Selected</span>
+                    <span class="font-bold text-white" id="pay-seats-count">0</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="font-bold text-xl text-white">Total</span>
+                    <span class="font-bold text-2xl text-sky-400" id="pay-amount-display">$0</span>
+                </div>
+            </div>
+            
+            <div class="space-y-5">
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 mb-2">Cardholder Name</label>
+                    <input type="text" class="w-full p-4 rounded-xl text-white outline-none focus:ring-2 focus:ring-sky-500" style="background-color: rgb(15, 23, 42); border: 1px solid rgb(51, 65, 85);" value="John Doe">
+                </div>
+                <div>
+                    <label class="block text-xs font-bold text-slate-400 mb-2">Card Number</label>
+                    <div class="relative">
+                        <i class="fab fa-cc-visa absolute left-4 top-4 text-slate-400 text-xl"></i>
+                        <input type="text" class="w-full p-4 pl-12 rounded-xl text-white outline-none focus:ring-2 focus:ring-sky-500" style="background-color: rgb(15, 23, 42); border: 1px solid rgb(51, 65, 85);" value="4111 1111 1111 1111">
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-4">
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 mb-2">Expiry</label>
+                        <input type="text" class="w-full p-4 rounded-xl text-white outline-none focus:ring-2 focus:ring-sky-500 text-center" style="background-color: rgb(15, 23, 42); border: 1px solid rgb(51, 65, 85);" value="12/28">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold text-slate-400 mb-2">CVC</label>
+                        <input type="password" class="w-full p-4 rounded-xl text-white outline-none focus:ring-2 focus:ring-sky-500 text-center" style="background-color: rgb(15, 23, 42); border: 1px solid rgb(51, 65, 85);" value="123">
+                    </div>
+                </div>
+                
+                <button id="confirm-pay-btn" class="w-full font-bold text-lg py-4 rounded-xl transition mt-2 hover:bg-sky-500" style="background-color: rgb(14, 165, 233); color: white;">
+                    Pay Now
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Boarding Pass Modal -->
+    <div id="receipt-modal" class="modal-overlay">
+        <div class="modal-content relative overflow-hidden flex flex-col items-center w-full max-w-[450px]" style="background: transparent; padding: 0; box-shadow: none;">
+            
+            <div class="flex justify-center mb-4">
+                <div class="w-16 h-16 rounded-full border-2 border-emerald-500 flex items-center justify-center" style="background-color: rgba(16, 185, 129, 0.2);">
+                    <i class="fas fa-check text-emerald-500 text-3xl"></i>
+                </div>
+            </div>
+            
+            <h2 class="text-3xl font-bold text-white text-center mb-1">Booking Confirmed!</h2>
+            <p class="text-slate-400 text-center mb-8">Your boarding pass is ready.</p>
+            
+            <div class="bg-white rounded-[24px] w-full overflow-hidden shadow-2xl relative">
+                <!-- Header -->
+                <div class="p-8 text-white relative flex justify-between items-center" style="background-color: rgb(23, 62, 104);">
+                    <div>
+                        <div class="text-[10px] font-bold uppercase tracking-widest opacity-70 mb-1">Boarding Pass</div>
+                        <div class="text-2xl font-bold">AeroNext Premium</div>
+                    </div>
+                    <i class="fas fa-plane-departure opacity-30 text-4xl"></i>
+                </div>
+                
+                <!-- Body -->
+                <div class="p-8 pb-10 relative">
+                    <!-- Cutouts -->
+                    <div class="absolute top-[-20px] left-[-20px] w-10 h-10 rounded-full" style="background-color: rgb(15, 23, 42);"></div>
+                    <div class="absolute top-[-20px] right-[-20px] w-10 h-10 rounded-full" style="background-color: rgb(15, 23, 42);"></div>
+                    
+                    <!-- Flight Path -->
+                    <div class="flex justify-between items-center mb-10 pt-2">
+                        <div class="text-center">
+                            <div class="text-[42px] font-extrabold text-slate-800 leading-none mb-1" id="pass-from">CAI</div>
+                            <div class="text-xs font-bold text-slate-500">Cairo</div>
+                        </div>
+                        <div class="flex-1 px-4 relative flex items-center justify-center">
+                            <div class="w-full border-t-[3px] border-dotted border-slate-300 absolute top-1/2"></div>
+                            <i class="fas fa-plane text-sky-500 relative bg-white px-3 text-xl"></i>
+                            <div class="absolute bottom-[-25px] text-[10px] text-slate-400 font-bold uppercase tracking-widest">Direct</div>
+                        </div>
+                        <div class="text-center">
+                            <div class="text-[42px] font-extrabold text-slate-800 leading-none mb-1" id="pass-to">HND</div>
+                            <div class="text-xs font-bold text-slate-500">Tokyo</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Flight Info Grid -->
+                    <div class="flex justify-between border-t border-slate-100 pt-8 mb-8">
+                        <div>
+                            <div class="text-[10px] text-slate-400 uppercase font-bold mb-1 tracking-widest">Flight</div>
+                            <div class="font-bold text-slate-800 text-lg">NX<span id="pass-flight-num"></span></div>
+                        </div>
+                        <div class="text-center border-l border-r border-slate-100 px-8">
+                            <div class="text-[10px] text-slate-400 uppercase font-bold mb-1 tracking-widest">Date</div>
+                            <div class="font-bold text-slate-800 text-lg">Today</div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-[10px] text-slate-400 uppercase font-bold mb-1 tracking-widest">Seats</div>
+                            <div class="font-bold text-sky-500 text-lg" id="pass-seats">--</div>
+                        </div>
+                    </div>
+                    
+                    <!-- Barcode -->
+                    <div class="w-full flex justify-center">
+                        <div class="w-full h-16 opacity-80" style="background: repeating-linear-gradient(90deg, rgb(30,41,59), rgb(30,41,59) 2px, transparent 2px, transparent 4px, rgb(30,41,59) 4px, rgb(30,41,59) 5px, transparent 5px, transparent 9px, rgb(30,41,59) 9px, rgb(30,41,59) 12px, transparent 12px, transparent 14px);"></div>
+                    </div>
+                    <div class="text-[9px] text-slate-400 text-center mt-3 font-bold tracking-[0.2em]">TXN: TXXM7W80DF</div>
+                </div>
+            </div>
+            
+            <button class="close-modal w-full mt-8 py-4 rounded-xl text-white font-bold transition hover:bg-slate-700 border border-slate-700" style="background-color: rgb(24, 33, 47);">
+                Close & Return Home
+            </button>
+        </div>
+    </div>
+
+    <!-- Toast Container -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            
+            const showToast = (message, isError = false) => {
+                const container = document.getElementById('toast-container');
+                const toast = document.createElement('div');
+                toast.className = `toast ${isError ? 'error' : ''}`;
+                toast.innerHTML = `<i class="${isError ? 'fas fa-exclamation-circle text-red-400' : 'fas fa-check-circle text-sky-400'} text-lg"></i> <span>${message}</span>`;
+                container.appendChild(toast);
+                
+                setTimeout(() => toast.classList.add('show'), 10);
+                setTimeout(() => {
+                    toast.classList.remove('show');
+                    setTimeout(() => toast.remove(), 300);
+                }, 3500);
+            };
+
+            setTimeout(() => {
+                const splash = document.getElementById('splash-screen');
+                splash.style.opacity = '0';
+                setTimeout(() => splash.remove(), 1000);
+            }, 3500);
+
+            const drawer = document.getElementById('booking-drawer');
+            const handle = document.getElementById('pull-handle');
+            let startY = 0;
+            let currentY = 0;
+            let isDraggingDrawer = false;
+            let drawerHeight = 0;
+            let dragStartTime = 0; 
+
+            handle.addEventListener('click', (e) => {
+                if (Math.abs(currentY - startY) > 10) return; 
+                drawer.classList.toggle('open');
+            });
+
+            const onStartDrag = (e) => {
+                isDraggingDrawer = true;
+                startY = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
+                currentY = startY;
+                dragStartTime = Date.now();
+                drawer.classList.add('dragging');
+                drawerHeight = drawer.offsetHeight;
+            };
+
+            const onMoveDrag = (e) => {
+                if (!isDraggingDrawer) return;
+                const y = e.type.includes('mouse') ? e.clientY : e.touches[0].clientY;
+                currentY = y; 
+                const deltaY = y - startY;
+                
+                let translateY = 0;
+                if (drawer.classList.contains('open')) {
+                    translateY = Math.max(0, deltaY); 
+                } else {
+                    translateY = Math.max(0, drawerHeight + deltaY); 
+                }
+                
+                drawer.style.transform = `translateY(${translateY}px)`;
+                if (e.cancelable) e.preventDefault(); 
+            };
+
+            const onEndDrag = (e) => {
+                if (!isDraggingDrawer) return;
+                isDraggingDrawer = false;
+                drawer.classList.remove('dragging');
+                drawer.style.transform = ''; 
+
+                const y = e.type.includes('mouse') ? e.clientY : e.changedTouches[0].clientY;
+                const deltaY = y - startY;
+                const dragTime = Date.now() - dragStartTime;
+                const velocity = Math.abs(deltaY) / (dragTime || 1); 
+
+                if (drawer.classList.contains('open')) {
+                    if (deltaY > 40 || (deltaY > 10 && velocity > 0.4)) {
+                        drawer.classList.remove('open');
+                    }
+                } else {
+                    if (deltaY < -40 || (deltaY < -10 && velocity > 0.4)) {
+                        drawer.classList.add('open');
+                    }
+                }
+            };
+
+            handle.addEventListener('mousedown', onStartDrag);
+            handle.addEventListener('touchstart', onStartDrag, { passive: false });
+            document.addEventListener('mousemove', onMoveDrag);
+            document.addEventListener('touchmove', onMoveDrag, { passive: false });
+            document.addEventListener('mouseup', onEndDrag);
+            document.addEventListener('touchend', onEndDrag);
+
+            const airports = {
+                'new york': { lat: 40.6413, lng: -73.7781, code: 'JFK', name: 'JFK Int.', sponsor: 'Delta Air Lines', plane: 'Airbus A350' },
+                'los angeles': { lat: 33.9416, lng: -118.4085, code: 'LAX', name: 'Los Angeles Int.', sponsor: 'United Airlines', plane: 'Boeing 787' },
+                'chicago': { lat: 41.9742, lng: -87.9073, code: 'ORD', name: 'O\'Hare Int.', sponsor: 'American Airlines', plane: 'Boeing 737' },
+                'miami': { lat: 25.7959, lng: -80.2870, code: 'MIA', name: 'Miami Int.', sponsor: 'American Airlines', plane: 'Boeing 777' },
+                'san francisco': { lat: 37.6213, lng: -122.3790, code: 'SFO', name: 'San Francisco Int.', sponsor: 'United Airlines', plane: 'Boeing 787' },
+                'toronto': { lat: 43.6777, lng: -79.6248, code: 'YYZ', name: 'Pearson Int.', sponsor: 'Air Canada', plane: 'Boeing 787' },
+                'london': { lat: 51.4700, lng: -0.4543, code: 'LHR', name: 'Heathrow', sponsor: 'British Airways', plane: 'Airbus A380' },
+                'paris': { lat: 49.0097, lng: 2.5479, code: 'CDG', name: 'Charles de Gaulle', sponsor: 'Air France', plane: 'Airbus A350' },
+                'madrid': { lat: 40.4839, lng: -3.5680, code: 'MAD', name: 'Adolfo Suárez', sponsor: 'Iberia', plane: 'Airbus A330' },
+                'berlin': { lat: 52.3667, lng: 13.5033, code: 'BER', name: 'Brandenburg', sponsor: 'Lufthansa', plane: 'Airbus A320neo' },
+                'amsterdam': { lat: 52.3105, lng: 4.7683, code: 'AMS', name: 'Schiphol', sponsor: 'KLM', plane: 'Boeing 777' },
+                'dubai': { lat: 25.2532, lng: 55.3657, code: 'DXB', name: 'Dubai Int.', sponsor: 'Emirates', plane: 'Airbus A380' },
+                'riyadh': { lat: 24.9576, lng: 46.6988, code: 'RUH', name: 'King Khalid Int.', sponsor: 'Saudia', plane: 'Boeing 777' },
+                'cairo': { lat: 30.1219, lng: 31.4056, code: 'CAI', name: 'Cairo Int.', sponsor: 'EgyptAir', plane: 'Boeing 787 Dreamliner' },
+                'amman': { lat: 31.7225, lng: 35.9932, code: 'AMM', name: 'Queen Alia', sponsor: 'Royal Jordanian', plane: 'Boeing 787' },
+                'tokyo': { lat: 35.5494, lng: 139.7798, code: 'HND', name: 'Haneda', sponsor: 'ANA', plane: 'Boeing 787' },
+                'beijing': { lat: 40.0799, lng: 116.6031, code: 'PEK', name: 'Capital Int.', sponsor: 'Air China', plane: 'Boeing 777' },
+                'singapore': { lat: 1.3644, lng: 103.9915, code: 'SIN', name: 'Changi', sponsor: 'Singapore Airlines', plane: 'Airbus A380' },
+                'seoul': { lat: 37.4602, lng: 126.4407, code: 'ICN', name: 'Incheon Int.', sponsor: 'Korean Air', plane: 'Boeing 747-8' },
+                'sydney': { lat: -33.9399, lng: 151.1753, code: 'SYD', name: 'Kingsford Smith', sponsor: 'Qantas', plane: 'Airbus A380' },
+                'sao paulo': { lat: -23.4356, lng: -46.4731, code: 'GRU', name: 'Guarulhos', sponsor: 'LATAM Brasil', plane: 'Boeing 777' }
+            };
+
+            const airportKeys = Object.keys(airports);
+
+            function setupAutocomplete(inputId, suggestionsBoxId) {
+                const input = document.getElementById(inputId);
+                const box = document.getElementById(suggestionsBoxId);
+
+                input.addEventListener('input', () => {
+                    const val = input.value.toLowerCase().trim();
+                    box.innerHTML = '';
+                    if (!val) {
+                        box.classList.add('hidden');
+                        return;
+                    }
+                    
+                    const matches = airportKeys.filter(city => 
+                        city.includes(val) || airports[city].code.toLowerCase().includes(val) || airports[city].name.toLowerCase().includes(val)
+                    );
+
+                    if (matches.length > 0) {
+                        matches.slice(0, 8).forEach(city => {
+                            const ap = airports[city];
+                            const div = document.createElement('div');
+                            div.className = 'suggestion-item flex justify-between items-center';
+                            div.innerHTML = `
+                                <div><span class="font-bold text-white capitalize">${city}</span> <span class="text-xs text-slate-400">(${ap.name})</span></div>
+                                <div class="text-sky-400 font-bold bg-sky-900/40 px-2 py-1 rounded text-xs">${ap.code}</div>
+                            `;
+                            div.addEventListener('click', () => {
+                                input.value = city.charAt(0).toUpperCase() + city.slice(1);
+                                box.classList.add('hidden');
+                            });
+                            box.appendChild(div);
+                        });
+                        box.classList.remove('hidden');
+                    } else {
+                        box.classList.add('hidden');
+                    }
+                });
+
+                document.addEventListener('click', (e) => {
+                    if (!input.contains(e.target) && !box.contains(e.target)) {
+                        box.classList.add('hidden');
+                    }
+                });
+            }
+            setupAutocomplete('from-input', 'from-suggestions');
+            setupAutocomplete('to-input', 'to-suggestions');
+
+            const mapBounds = L.latLngBounds(L.latLng(-89.98155760646617, -180), L.latLng(89.99346179538875, 180));
+            const map = L.map('map', {
+                zoomControl: false,
+                maxBounds: mapBounds, 
+                maxBoundsViscosity: 1.0,
+                worldCopyJump: false
+            }).setView([20, 0], 3);
+
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+                subdomains: 'abcd',
+                maxZoom: 20,
+                minZoom: 2,
+                noWrap: true 
+            }).addTo(map);
+
+            let userPlaneMarker = null;
+            let userFlightPath = null;
+            let userAnimationFrameId;
+            let currentBezierPoints = [];
+            let isTracking = false;
+
+            const userPlaneIcon = L.divIcon({
+                html: '<i class="fas fa-plane"></i>',
+                className: 'plane-icon',
+                iconSize: [32, 32],
+                iconAnchor: [16, 16]
+            });
+            const livePlaneIcon = L.divIcon({
+                html: '<i class="fas fa-plane"></i>',
+                className: 'live-plane-icon',
+                iconSize: [20, 20],
+                iconAnchor: [10, 10]
+            });
+
+            let livePlaneMarkers = [];
+            
+            function generateRandomFlights(count) {
+                const arr = [];
+                for(let i=0; i<count; i++){
+                    const fromCity = airportKeys[Math.floor(Math.random() * airportKeys.length)];
+                    let toCity = airportKeys[Math.floor(Math.random() * airportKeys.length)];
+                    while(toCity === fromCity) toCity = airportKeys[Math.floor(Math.random() * airportKeys.length)];
+                    arr.push({ from: fromCity, to: toCity });
+                }
+                return arr;
+            }
+            
+            const liveFlights = generateRandomFlights(20);
+
+            function setupLiveTracker() {
+                liveFlights.forEach(flight => {
+                    const fromCity = airports[flight.from];
+                    const toCity = airports[flight.to];
+                    if (fromCity && toCity) {
+                        const start = L.latLng(fromCity.lat, fromCity.lng);
+                        const end = L.latLng(toCity.lat, toCity.lng);
+                        const pts = getBezierPoints(start, end, 100);
+                        
+                        const marker = L.marker(pts[0], { icon: livePlaneIcon }).addTo(map);
+                        const path = L.polyline(pts, { color: 'rgb(71, 85, 105)', weight: 1.5, opacity: 0.3, className: 'live-path' }).addTo(map);
+                        
+                        livePlaneMarkers.push({
+                            marker: marker,
+                            path: path,
+                            points: pts,
+                            startTime: performance.now() - Math.random() * 40000,
+                            duration: 40000 + Math.random() * 20000
+                        });
+                    }
+                });
+            }
+
+            function getBezierPoints(startLatLng, endLatLng, numPoints = 100) {
+                const points = [];
+                const lat1 = startLatLng.lat, lng1 = startLatLng.lng;
+                const lat2 = endLatLng.lat, lng2 = endLatLng.lng;
+                
+                const midLat = (lat1 + lat2) / 2;
+                let midLng = (lng1 + lng2) / 2;
+                
+                if (Math.abs(lng1 - lng2) > 180) {
+                    if (lng1 < 0) midLng += 180;
+                    else midLng -= 180;
+                }
+
+                const dLat = lat2 - lat1;
+                const dLng = (lng2 - lng1 > 180) ? (lng2 - lng1 - 360) : (lng1 - lng2 > 180) ? (lng2 - lng1 + 360) : (lng2 - lng1);
+                
+                const factor = 0.2; 
+                const ctrlLat = midLat - (dLng * factor);
+                const ctrlLng = midLng + (dLat * factor);
+                
+                for (let i = 0; i <= numPoints; i++) {
+                    const t = i / numPoints;
+                    const lat = Math.pow(1-t, 2)*lat1 + 2*(1-t)*t*ctrlLat + Math.pow(t, 2)*lat2;
+                    let lng = Math.pow(1-t, 2)*lng1 + 2*(1-t)*t*ctrlLng + Math.pow(t, 2)*lng2;
+                    
+                    if (lng > 180) lng -= 360;
+                    if (lng < -180) lng += 360;
+                    
+                    points.push(L.latLng(lat, lng));
+                }
+                return points;
+            }
+
+            function getHeading(point1, point2) {
+                const lat1 = point1.lat * Math.PI / 180;
+                const lat2 = point2.lat * Math.PI / 180;
+                const dlng = (point2.lng - point1.lng) * Math.PI / 180;
+
+                const y = Math.sin(dlng) * Math.cos(lat2);
+                const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dlng);
+                let brng = Math.atan2(y, x) * 180 / Math.PI;
+                return (brng + 360) % 360;
+            }
+
+            function liveAnimationLoop(currentTime) {
+                livePlaneMarkers.forEach(plane => {
+                    const elapsed = currentTime - plane.startTime;
+                    let progress = elapsed / plane.duration;
+
+                    if (progress >= 1) {
+                        plane.startTime = currentTime;
+                        progress = 0;
+                    }
+
+                    const numPoints = plane.points.length;
+                    const exactIndex = progress * (numPoints - 1);
+                    const indexFloor = Math.floor(exactIndex);
+                    const indexCeil = Math.min(indexFloor + 1, numPoints - 1);
+                    const remainder = exactIndex - indexFloor;
+
+                    const p1 = plane.points[indexFloor];
+                    const p2 = plane.points[indexCeil];
+                    
+                    const newLat = p1.lat + (p2.lat - p1.lat) * remainder;
+                    const newLng = p1.lng + (p2.lng - p1.lng) * remainder;
+                    const currentLatLng = L.latLng(newLat, newLng);
+                    
+                    plane.marker.setLatLng(currentLatLng);
+                    
+                    if(progress < 0.95) {
+                       plane.path.setLatLngs(plane.points.slice(indexFloor));
+                    }
+
+                    if(indexFloor < numPoints -1) {
+                        const rotation = getHeading(p1, p2);
+                        const iconElement = plane.marker.getElement()?.querySelector('.fa-plane');
+                        if (iconElement) {
+                            iconElement.style.transform = `rotate(${rotation - 45}deg)`;
+                        }
+                    }
+                });
+                if(!isTracking) requestAnimationFrame(liveAnimationLoop);
+                else setTimeout(()=> requestAnimationFrame(liveAnimationLoop), 100); 
+            }
+
+            function animateUserPlane(startTime, totalDuration) {
+                function animate(currentTime) {
+                    if(!isTracking) return;
+                    
+                    const elapsed = currentTime - startTime;
+                    const progress = Math.min(elapsed / totalDuration, 1);
+                    
+                    if (userPlaneMarker && currentBezierPoints.length > 0) {
+                        const numPoints = currentBezierPoints.length;
+                        const exactIndex = progress * (numPoints - 1);
+                        const indexFloor = Math.floor(exactIndex);
+                        const indexCeil = Math.min(indexFloor + 1, numPoints - 1);
+                        const remainder = exactIndex - indexFloor;
+
+                        const p1 = currentBezierPoints[indexFloor];
+                        const p2 = currentBezierPoints[indexCeil];
+                        
+                        const newLat = p1.lat + (p2.lat - p1.lat) * remainder;
+                        const newLng = p1.lng + (p2.lng - p1.lng) * remainder;
+                        const currentLatLng = L.latLng(newLat, newLng);
+                        
+                        userPlaneMarker.setLatLng(currentLatLng);
+                        userFlightPath.setLatLngs(currentBezierPoints.slice(indexFloor));
+
+                        if(indexFloor < numPoints -1) {
+                            const rotation = getHeading(p1, p2);
+                            const iconElement = userPlaneMarker.getElement()?.querySelector('.fa-plane');
+                            if(iconElement) iconElement.style.transform = `rotate(${rotation - 45}deg)`;
+                        }
+
+                        const remainingMillis = totalDuration - elapsed;
+                        const hoursRemaining = Math.floor(remainingMillis / (1000 * 60 * 60));
+                        const minutesRemaining = Math.floor((remainingMillis % (1000 * 60 * 60)) / (1000 * 60));
+                        const secondsRemaining = Math.floor((remainingMillis % (1000 * 60)) / 1000);
+                        
+                        document.getElementById('track-eta').textContent = 
+                            progress >= 1 ? "Arrived" : 
+                            `${hoursRemaining.toString().padStart(2, '0')}h ${minutesRemaining.toString().padStart(2, '0')}m ${secondsRemaining.toString().padStart(2, '0')}s`;
+                    }
+                    
+                    if (progress < 1) {
+                        userAnimationFrameId = requestAnimationFrame(animate);
+                    }
+                }
+                userAnimationFrameId = requestAnimationFrame(animate);
+            }
+
+            document.getElementById('track-btn').addEventListener('click', () => {
+                const fromInput = document.getElementById('from-input').value.toLowerCase().trim();
+                const toInput = document.getElementById('to-input').value.toLowerCase().trim();
+            
+                const fromCity = airports[fromInput];
+                const toCity = airports[toInput];
+
+                if (!fromCity || !toCity) {
+                    showToast('Destination not found. Try Madrid, London, New York...', true);
+                    return;
+                }
+                
+                if(fromInput === toInput) {
+                    showToast('Departure and Destination cannot be the same.', true);
+                    return;
+                }
+
+                isTracking = true;
+                document.body.classList.add('tracking-mode');
+                drawer.classList.remove('open'); 
+            
+                document.getElementById('track-from-code').textContent = fromCity.code;
+                document.getElementById('track-from-name').textContent = fromCity.name;
+                document.getElementById('track-to-code').textContent = toCity.code;
+                document.getElementById('track-to-name').textContent = toCity.name;
+                document.getElementById('track-sponsor').textContent = fromCity.sponsor;
+                document.getElementById('track-plane').textContent = fromCity.plane;
+
+                if (userPlaneMarker) map.removeLayer(userPlaneMarker);
+                if (userFlightPath) map.removeLayer(userFlightPath);
+
+                const startLatLng = L.latLng(fromCity.lat, fromCity.lng);
+                const endLatLng = L.latLng(toCity.lat, toCity.lng);
+                
+                currentBezierPoints = getBezierPoints(startLatLng, endLatLng, 500); 
+                const distanceKm = map.distance(startLatLng, endLatLng) / 1000;
+                
+                const speedKmH = 900;
+                const totalHours = distanceKm / speedKmH;
+                const realAnimationDuration = totalHours * 60 * 60 * 1000; 
+
+                userFlightPath = L.polyline(currentBezierPoints, { 
+                    color: 'rgb(56, 189, 248)', weight: 4, dashArray: '10, 15', opacity: 0.8 
+                }).addTo(map);
+                
+                userPlaneMarker = L.marker(currentBezierPoints[0], { icon: userPlaneIcon, zIndexOffset: 2000 }).addTo(map);
+
+                setTimeout(() => {
+                    if(map.getSize().x > 0) {
+                        map.flyToBounds(userFlightPath.getBounds().pad(0.1), { duration: 2, easeLinearity: 0.25 });
+                    }
+                }, 100);
+
+                cancelAnimationFrame(userAnimationFrameId);
+                animateUserPlane(performance.now(), realAnimationDuration);
+            });
+
+            document.getElementById('exit-tracking-btn').addEventListener('click', () => {
+                isTracking = false;
+                document.body.classList.remove('tracking-mode');
+                cancelAnimationFrame(userAnimationFrameId);
+                if (userPlaneMarker) map.removeLayer(userPlaneMarker);
+                if (userFlightPath) map.removeLayer(userFlightPath);
+                
+                map.flyTo([20, 0], 3, { duration: 1.5 });
+            });
+
+            const seatMapContainer = document.getElementById('seat-map-container');
+            const dynamicSeatList = document.getElementById('dynamic-seat-list');
+            const summaryPrice = document.getElementById('summary-price');
+            const proceedPayBtn = document.getElementById('proceed-pay-btn');
+            
+            const pricePremium = 500;
+            const priceEconomy = 150;
+            let selectedSeatsArray = [];
+            
+            const numRows = 12;
+            const letters = ['A', 'B', 'aisle', 'C', 'D'];
+            
+            for(let r = 1; r <= numRows; r++) {
+                const rowDiv = document.createElement('div');
+                rowDiv.className = 'seat-row relative';
+                const isPremium = r <= 2;
+                
+                const leftGroup = document.createElement('div');
+                leftGroup.className = 'seat-group';
+                
+                const rightGroup = document.createElement('div');
+                rightGroup.className = 'seat-group';
+
+                letters.forEach(col => {
+                    if(col === 'aisle') {
+                        const aisleDiv = document.createElement('div');
+                        aisleDiv.className = 'aisle-space';
+                        aisleDiv.textContent = r;
+                        rowDiv.appendChild(leftGroup);
+                        rowDiv.appendChild(aisleDiv);
+                        return;
+                    }
+                    
+                    const seat = document.createElement('div');
+                    seat.className = 'seat ' + (isPremium ? 'premium-class' : 'economy-class');
+                    const seatId = `${r}${col}`;
+                    seat.textContent = col;
+                    seat.setAttribute('data-seat-id', seatId);
+                    
+                    if(Math.random() > 0.8) {
+                        seat.classList.add('booked');
+                    } else {
+                        seat.classList.add('available');
+                        seat.addEventListener('click', () => {
+                            if (seat.classList.contains('user-owned-seat')) return;
+                            
+                            if(seat.classList.contains('selected')) {
+                                seat.classList.remove('selected');
+                                selectedSeatsArray = selectedSeatsArray.filter(id => id !== seatId);
+                            } else {
+                                if(selectedSeatsArray.length >= 6) {
+                                    showToast('You can only book up to 6 seats.', true);
+                                    return;
+                                }
+                                seat.classList.add('selected');
+                                selectedSeatsArray.push(seatId);
+                            }
+                            updateSummary();
+                        });
+                    }
+                    
+                    if(col === 'A' || col === 'B') leftGroup.appendChild(seat);
+                    else rightGroup.appendChild(seat);
+                });
+                
+                rowDiv.appendChild(rightGroup);
+                seatMapContainer.appendChild(rowDiv);
+            }
+
+            function updateSummary() {
+                dynamicSeatList.innerHTML = '';
+                let total = 0;
+                
+                if (selectedSeatsArray.length === 0) {
+                    dynamicSeatList.innerHTML = `
+                        <div class="text-center py-8 text-slate-500 border border-dashed border-slate-600 rounded-xl">
+                            <i class="fas fa-couch text-3xl mb-2"></i>
+                            <p>Select seats from the map to begin.</p>
+                        </div>
+                    `;
+                    summaryPrice.textContent = '$0';
+                    proceedPayBtn.disabled = true;
+                    return;
+                }
+
+                selectedSeatsArray.forEach(id => {
+                    const rowNum = parseInt(id);
+                    const isPrem = rowNum <= 2;
+                    const price = isPrem ? pricePremium : priceEconomy;
+                    total += price;
+                    
+                    const item = document.createElement('div');
+                    item.className = 'flex justify-between items-center p-4 rounded-xl border';
+                    item.style.backgroundColor = 'rgb(30, 41, 59)';
+                    item.style.borderColor = 'rgb(51, 65, 85)';
+                    
+                    item.innerHTML = `
+                        <div class="flex items-center gap-4">
+                            <div class="w-10 h-10 rounded-full flex items-center justify-center text-sky-400" style="background-color: rgb(15, 23, 42);">
+                                <i class="fas fa-couch"></i>
+                            </div>
+                            <div>
+                                <div class="text-white font-bold">Seat ${id}</div>
+                                <div class="text-xs text-slate-400">${isPrem ? 'Premium Class' : 'Economy Class'}</div>
+                            </div>
+                        </div>
+                        <div class="text-white font-bold text-xl">$${price}</div>
+                    `;
+                    dynamicSeatList.appendChild(item);
+                });
+                
+                summaryPrice.textContent = `$${total}`;
+                proceedPayBtn.disabled = false;
+            }
+
+            const paymentModal = document.getElementById('payment-modal');
+            const receiptModal = document.getElementById('receipt-modal');
+            const closeBtns = document.querySelectorAll('.close-modal');
+
+            proceedPayBtn.addEventListener('click', () => {
+                document.getElementById('pay-amount-display').textContent = summaryPrice.textContent;
+                document.getElementById('pay-seats-count').textContent = selectedSeatsArray.length;
+                paymentModal.classList.add('active');
+            });
+
+            closeBtns.forEach(btn => btn.addEventListener('click', () => {
+                paymentModal.classList.remove('active');
+                receiptModal.classList.remove('active');
+            }));
+
+            document.getElementById('confirm-pay-btn').addEventListener('click', (e) => {
+                const btn = e.target;
+                const originalText = btn.innerHTML;
+                btn.innerHTML = '<i class="fas fa-circle-notch fa-spin"></i> Processing...';
+                btn.disabled = true;
+                
+                setTimeout(() => {
+                    paymentModal.classList.remove('active');
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                    
+                    let fromCode = document.getElementById('from-input').value.trim() || 'JFK';
+                    let toCode = document.getElementById('to-input').value.trim() || 'LHR';
+                    
+                    const fKey = fromCode.toLowerCase();
+                    const tKey = toCode.toLowerCase();
+                    if(airports[fKey]) fromCode = airports[fKey].code;
+                    else fromCode = fromCode.substring(0,3).toUpperCase();
+                    if(airports[tKey]) toCode = airports[tKey].code;
+                    else toCode = toCode.substring(0,3).toUpperCase();
+
+                    document.getElementById('pass-from').textContent = fromCode;
+                    document.getElementById('pass-to').textContent = toCode;
+                    document.getElementById('pass-flight-num').textContent = Math.floor(1000 + Math.random() * 9000);
+                    document.getElementById('pass-seats').textContent = selectedSeatsArray.join(', ');
+                    
+                    selectedSeatsArray.forEach(id => {
+                        const allSeats = Array.from(document.querySelectorAll('.seat'));
+                        const specificSeat = allSeats.find(s => s.getAttribute('data-seat-id') === id);
+                        
+                        if (specificSeat) {
+                            specificSeat.className = 'seat user-owned-seat';
+                            specificSeat.innerHTML = '<i class="fas fa-user text-white text-xs drop-shadow-md"></i>';
+                        }
+                    });
+
+                    selectedSeatsArray = [];
+                    updateSummary();
+                    
+                    receiptModal.classList.add('active');
+                    showToast('Payment successful! Boarding pass generated.');
+                }, 2000);
+            });
+
+            setupLiveTracker();
+            requestAnimationFrame(liveAnimationLoop);
+        });
+    </script>
+</body>
+</html>
